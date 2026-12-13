@@ -277,6 +277,13 @@
       .slot-amount { font-size: 14px; color: var(--dim); }
       .slot-bar { height: 8px; border-radius: 999px; background: var(--border); margin-top: 8px; overflow: hidden; }
       .slot-bar > div { height: 100%; background: var(--accent); border-radius: 999px; }
+      .slot-main {
+        display: block; width: 100%; text-align: left;
+        background: none; border: 0; padding: 0; margin: 0;
+        color: inherit; font: inherit; cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .slot-edit-label { font-size: 13px; font-weight: 600; color: var(--accent); white-space: nowrap; }
 
       /* ---- intake rows / history ---- */
       .rows {
@@ -413,6 +420,7 @@
         adjustDay: null, // date whose sleep-onset adjuster is open
         wakeEditOpen: false, // active day wake editor
         intakeEditId: null,
+        slotEditIdx: null, // slot index whose total editor is open
         continuedDate: null, // open day the user chose to keep recording
         settingsMsg: "",
       };
@@ -927,21 +935,40 @@
           '<button type="button" class="btn" data-action="add-custom">追加</button></div>' +
           "</section>";
 
-        /* slot timeline */
+        /* slot timeline (tap a slot to edit its total) */
         html +=
-          '<section class="block"><h2>時間帯ごとの記録</h2><ul class="slot-list">' +
+          '<section class="block"><h2>時間帯ごとの記録</h2>' +
+          '<p class="hint">時間帯をタップすると、その時間帯の合計量を修正できます</p>' +
+          '<ul class="slot-list">' +
           slots.map(function (slot, idx) {
             var pct = Math.min(100, (slot.drunk / s.slotGoalMl) * 100);
-            return (
+            var editing = ui.slotEditIdx === idx;
+            var out =
               '<li class="slot' + (idx === currentIdx ? " current" : "") + '">' +
-              '<div class="slot-head num"><span class="slot-time">' +
+              '<button type="button" class="slot-main" data-action="toggle-slot-edit" data-idx="' +
+              idx + '" aria-expanded="' + editing + '">' +
+              '<span class="slot-head num"><span class="slot-time">' +
               fmtTime(new Date(slot.start).toISOString()) + "〜" +
               fmtTime(new Date(slot.end).toISOString()) +
               (idx === currentIdx ? '<span class="slot-now">いま</span>' : "") +
               '</span><span class="slot-amount">' + slot.drunk + " / " +
-              s.slotGoalMl + " ml</span></div>" +
-              '<div class="slot-bar"><div style="width:' + pct + '%"></div></div></li>'
-            );
+              s.slotGoalMl + ' ml</span>' +
+              '<span class="slot-edit-label">修正</span></span>' +
+              '<span class="slot-bar" style="display:block"><span style="display:block;height:100%;background:var(--accent);border-radius:999px;width:' +
+              pct + '%"></span></span></button>';
+            if (editing) {
+              out +=
+                '<div class="editor">' +
+                '<label class="field-label" for="slot-amount-' + idx +
+                '">この時間帯の合計量（ml）</label>' +
+                '<div class="input-row"><input type="number" inputmode="numeric" min="0" id="slot-amount-' +
+                idx + '" value="' + slot.drunk + '">' +
+                '<button type="button" class="btn" data-action="save-slot" data-idx="' + idx +
+                '" data-start="' + slot.start + '" data-end="' + slot.end +
+                '">保存</button></div>' +
+                '<p class="hint">合計がこの量になるよう記録を調整します（0も可）</p></div>';
+            }
+            return out + "</li>";
           }).join("") +
           "</ul></section>";
 
@@ -1073,6 +1100,39 @@
         });
         day.intakes.sort(function (a, b) { return a.drankAt < b.drankAt ? -1 : 1; });
         commitDay(day);
+      }
+
+      /* Adjust intakes inside [start,end) so their total becomes targetMl.
+         Increase: add one record inside the slot (now if current, else midpoint).
+         Decrease: trim from the latest records in the slot, deleting emptied ones. */
+      function adjustSlotTotal(day, start, end, targetMl) {
+        var inSlot = day.intakes.filter(function (it) {
+          var t = new Date(it.drankAt).getTime();
+          return t >= start && t < end;
+        });
+        var current = inSlot.reduce(function (sum, it) { return sum + it.amountMl; }, 0);
+        var diff = targetMl - current;
+        if (diff > 0) {
+          var nowMs = Date.now();
+          var at = nowMs >= start && nowMs < end ? nowMs : Math.floor((start + end) / 2);
+          day.intakes.push({
+            id: newId(),
+            drankAt: new Date(at).toISOString(),
+            amountMl: diff,
+          });
+        } else if (diff < 0) {
+          var remove = -diff;
+          var sorted = inSlot.slice().sort(function (a, b) {
+            return a.drankAt < b.drankAt ? 1 : -1; // latest first
+          });
+          for (var i = 0; i < sorted.length && remove > 0; i++) {
+            var cut = Math.min(sorted[i].amountMl, remove);
+            sorted[i].amountMl -= cut;
+            remove -= cut;
+          }
+          day.intakes = day.intakes.filter(function (it) { return it.amountMl > 0; });
+        }
+        day.intakes.sort(function (a, b) { return a.drankAt < b.drankAt ? -1 : 1; });
       }
 
       var actions = {
@@ -1244,6 +1304,28 @@
           commitDay(day);
           showToast("記録を修正しました");
         },
+        "toggle-slot-edit": function (el) {
+          var idx = Number(el.getAttribute("data-idx"));
+          ui.slotEditIdx = ui.slotEditIdx === idx ? null : idx;
+          renderMain();
+        },
+        "save-slot": function (el) {
+          var day = activeDay();
+          if (!day) return;
+          var idx = el.getAttribute("data-idx");
+          var start = Number(el.getAttribute("data-start"));
+          var end = Number(el.getAttribute("data-end"));
+          var raw = inputValue("slot-amount-" + idx);
+          var target = Math.round(Number(raw));
+          if (raw === "" || !isFinite(target) || target < 0 || target > 10000) {
+            showToast("合計量を入力してください（0〜10000 ml）", true);
+            return;
+          }
+          adjustSlotTotal(day, start, end, target);
+          ui.slotEditIdx = null;
+          commitDay(day);
+          showToast("この時間帯の合計を " + target + " ml にしました");
+        },
         "history-add-intake": function (el) {
           var date = el.getAttribute("data-date");
           var day = findDay(date);
@@ -1341,6 +1423,7 @@
           ui.adjustDay = null;
           ui.wakeEditOpen = false;
           ui.intakeEditId = null;
+          ui.slotEditIdx = null;
           ui.continuedDate = null;
           persistData();
           renderMain();
@@ -1361,6 +1444,11 @@
         if (e.key !== "Enter") return;
         var id = e.target && e.target.id;
         if (id === "custom-ml") actions["add-custom"]();
+        if (id && id.indexOf("slot-amount-") === 0) {
+          var btn = document.querySelector('[data-action="save-slot"][data-idx="' +
+            id.slice("slot-amount-".length) + '"]');
+          if (btn) actions["save-slot"](btn);
+        }
       });
 
       /* ---- lifecycle ---- */
