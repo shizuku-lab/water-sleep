@@ -1,0 +1,2004 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>水分・睡眠記録（独立版）</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f8f9;
+        --surface: #ffffff;
+        --surface-2: #eef4f6;
+        --text: #16323a;
+        --dim: #5b7280;
+        --border: #dce8eb;
+        --accent: #0e7490;
+        --accent-strong: #0a5a70;
+        --accent-soft: #e0f0f4;
+        --on-accent: #ffffff;
+        --bed: #4f5fb0;
+        --danger: #b3261e;
+        --danger-soft: #fdecea;
+        --ok: #1a7f4b;
+        --warn: #b26a00;
+        --radius: 16px;
+        --shadow: 0 1px 3px rgba(22, 50, 58, 0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d181c;
+          --surface: #16262c;
+          --surface-2: #1c3038;
+          --text: #e8f2f4;
+          --dim: #93aeb6;
+          --border: #27414a;
+          --accent: #2ba6c4;
+          --accent-strong: #57bcD6;
+          --accent-soft: #173a45;
+          --on-accent: #06222b;
+          --bed: #7c8bd6;
+          --danger: #f2b8b5;
+          --danger-soft: #3a1d1b;
+          --ok: #5fce8f;
+          --warn: #f0b35e;
+          --shadow: none;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+          "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI",
+          Meiryo, sans-serif;
+        line-height: 1.55;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button:focus-visible, input:focus-visible, a:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .num { font-variant-numeric: tabular-nums; }
+
+      /* ---- sticky sync bar: status is always visible ---- */
+      #syncbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border);
+      }
+      .syncbar-inner {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 8px 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 52px;
+      }
+      .sync-dot {
+        flex: none;
+        width: 10px; height: 10px;
+        border-radius: 50%;
+        background: var(--dim);
+      }
+      .sync-dot.ok { background: var(--ok); }
+      .sync-dot.busy { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+      .sync-dot.warn { background: var(--warn); }
+      .sync-dot.err { background: var(--danger); }
+      @keyframes pulse { 50% { opacity: 0.35; } }
+      @media (prefers-reduced-motion: reduce) {
+        .sync-dot.busy { animation: none; }
+        * { transition: none !important; }
+      }
+      #sync-text { flex: 1; font-size: 13px; color: var(--dim); min-width: 0; }
+      #sync-text strong { color: var(--text); font-weight: 600; }
+      .sync-btn {
+        flex: none;
+        min-height: 36px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      main { max-width: 560px; margin: 0 auto; padding: 8px 16px 48px; }
+      .date-line { margin: 10px 0 0; font-size: 14px; color: var(--dim); }
+      h1 { font-size: 22px; margin: 2px 0 0; }
+      h2 { font-size: 16px; margin: 0; }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 16px;
+        margin-top: 16px;
+      }
+      .card.accent-border { border: 2px solid var(--accent); }
+      .dim { color: var(--dim); }
+      .small { font-size: 13px; }
+      .mt-1 { margin-top: 4px; } .mt-2 { margin-top: 8px; }
+      .mt-3 { margin-top: 12px; } .mt-4 { margin-top: 16px; }
+      .center { text-align: center; }
+
+      .btn {
+        display: block;
+        width: 100%;
+        min-height: 56px;
+        border: none;
+        border-radius: 14px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-size: 17px;
+        font-weight: 700;
+        padding: 12px 16px;
+      }
+      .btn:active { background: var(--accent-strong); }
+      .btn.bed { background: var(--bed); color: #fff; }
+      @media (prefers-color-scheme: dark) { .btn.bed { color: #0d1230; } }
+      .btn.outline {
+        background: transparent;
+        border: 1.5px solid var(--accent);
+        color: var(--accent);
+        font-size: 15px;
+        min-height: 48px;
+      }
+      .btn.ghost {
+        background: transparent;
+        color: var(--dim);
+        font-size: 14px;
+        font-weight: 500;
+        min-height: 44px;
+        text-decoration: underline;
+      }
+      .link-btn {
+        background: none; border: none; padding: 8px 4px;
+        min-height: 36px;
+        color: var(--accent); font-size: 14px; font-weight: 600;
+      }
+      .link-btn.dim-link { color: var(--dim); font-weight: 500; }
+
+      label.field-label { display: block; font-size: 14px; font-weight: 600; margin-top: 14px; }
+      label.field-label:first-of-type { margin-top: 0; }
+      .hint { font-size: 12px; color: var(--dim); margin-top: 4px; }
+      input[type="text"], input[type="url"], input[type="number"],
+      input[type="datetime-local"] {
+        width: 100%;
+        min-height: 48px;
+        margin-top: 6px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        font-size: 16px;
+      }
+      .input-row { display: flex; align-items: center; gap: 8px; }
+      .input-row input { flex: 1; min-width: 0; }
+      .input-row .unit { color: var(--dim); font-size: 14px; flex: none; }
+      .input-row .btn { width: auto; flex: none; min-height: 48px; padding: 10px 20px; font-size: 15px; }
+      .error-box {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--danger-soft);
+        color: var(--danger);
+        font-size: 14px;
+      }
+
+      /* ---- progress ring + bar ---- */
+      .ring-wrap { position: relative; width: 196px; height: 196px; margin: 8px auto 0; }
+      .ring-wrap svg { transform: rotate(-90deg); display: block; }
+      .ring-center {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        text-align: center;
+      }
+      .ring-total { font-size: 40px; font-weight: 800; line-height: 1.1; }
+      .ring-total .ml { font-size: 16px; font-weight: 600; color: var(--dim); margin-left: 4px; }
+      .ring-sub { font-size: 14px; color: var(--dim); margin-top: 2px; }
+      .ring-sub.achieved { color: var(--accent); font-weight: 700; }
+      .progress-track {
+        position: relative;
+        height: 12px;
+        border-radius: 999px;
+        background: var(--border);
+        margin-top: 18px;
+      }
+      .progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--accent);
+        transition: width 0.35s ease;
+      }
+      .progress-marker {
+        position: absolute;
+        top: -4px; bottom: -4px;
+        width: 3px;
+        border-radius: 2px;
+        background: var(--warn);
+        transform: translateX(-50%);
+      }
+      .progress-legend {
+        display: flex; justify-content: space-between;
+        font-size: 12px; color: var(--dim); margin-top: 6px;
+      }
+      .progress-legend .marker-label { color: var(--warn); font-weight: 600; }
+
+      /* ---- quick add ---- */
+      .sip-btn { min-height: 68px; font-size: 20px; border-radius: 16px; }
+      .amount-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .amount-btn {
+        min-height: 56px;
+        border: none;
+        border-radius: 12px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 15px;
+        font-weight: 700;
+        padding: 8px 2px;
+      }
+      .amount-btn:active { background: var(--accent); color: var(--on-accent); }
+
+      /* ---- slots ---- */
+      .slot-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+      .slot {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .slot.current { border: 2px solid var(--accent); padding: 11px; }
+      .slot-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+      .slot-time { font-size: 14px; font-weight: 600; }
+      .slot-now {
+        font-size: 11px; font-weight: 800; color: var(--accent);
+        margin-left: 6px;
+      }
+      .slot-amount { font-size: 14px; color: var(--dim); }
+      .slot-bar { height: 8px; border-radius: 999px; background: var(--border); margin-top: 8px; overflow: hidden; }
+      .slot-bar > div { height: 100%; background: var(--accent); border-radius: 999px; }
+
+      /* ---- intake rows / history ---- */
+      .rows {
+        list-style: none; margin: 12px 0 0; padding: 0;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .rows > li { padding: 6px 12px; }
+      .rows > li + li { border-top: 1px solid var(--border); }
+      .intake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .intake-actions { display: flex; flex: none; }
+      .editor {
+        margin: 8px 0 10px;
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--surface-2);
+      }
+      .history-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+      .history-day {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .history-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+      .history-date { font-weight: 700; }
+      .history-total { font-size: 14px; color: var(--dim); }
+      .history-meta { font-size: 14px; color: var(--dim); margin-top: 2px; }
+      .history-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 2px; }
+
+      .section-head {
+        display: flex; align-items: center; justify-content: space-between;
+        width: 100%;
+        background: none; border: none; padding: 8px 0;
+        min-height: 44px;
+        text-align: left;
+      }
+      .section-head .toggle-label { font-size: 14px; color: var(--dim); }
+      section.block { margin-top: 28px; }
+
+      /* ---- setup guide ---- */
+      .guide-steps { margin: 12px 0 0; padding-left: 1.4em; display: grid; gap: 10px; font-size: 14px; }
+      .guide-steps li::marker { font-weight: 700; color: var(--accent); }
+      .guide-steps code, .inline-code {
+        background: var(--surface-2);
+        border-radius: 6px;
+        padding: 1px 6px;
+        font-size: 13px;
+        word-break: break-all;
+      }
+      pre.gas-code {
+        margin: 12px 0 0;
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        font-size: 11.5px;
+        line-height: 1.5;
+        overflow-x: hidden;
+        max-height: 420px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px);
+        z-index: 50;
+        max-width: min(92vw, 480px);
+        padding: 12px 18px;
+        border-radius: 999px;
+        background: var(--text);
+        color: var(--bg);
+        font-size: 14px;
+        font-weight: 600;
+        text-align: center;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+      }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
+      #toast.error { background: var(--danger); color: #fff; }
+      @media (prefers-color-scheme: dark) { #toast.error { color: #2b0f0d; } }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="syncbar" role="status" aria-live="polite">
+      <div class="syncbar-inner">
+        <span id="sync-dot" class="sync-dot"></span>
+        <span id="sync-text">読み込み中…</span>
+        <span id="sync-actions"></span>
+      </div>
+    </div>
+    <main id="app"></main>
+    <div id="toast" aria-live="polite"></div>
+
+    <script>
+      "use strict";
+      /* ================================================================
+         水分・睡眠記録（独立版）
+         画面はこの静的ページ、記録の本体はユーザーのGoogleスプレッドシート。
+         Google Apps Script ウェブアプリへ POST (text/plain) で読み書きする。
+         通信失敗時は localStorage のキャッシュ＋未送信キューで保持し、
+         次回起動時・再試行・オンライン復帰時に自動で送り直す。
+         ================================================================ */
+
+      /* ---- Apps Script code shown in the setup guide (copy & paste) ---- */
+      var GAS_CODE = `// 水分・睡眠記録（独立版）— 同期サーバー
+// Googleスプレッドシートの「拡張機能 > Apps Script」に貼り付けて使います。
+// 手順: 関数 setup を1回実行 → 実行ログの合言葉を控える →
+//       デプロイ > 新しいデプロイ > ウェブアプリ（アクセス: 全員）→ URLをアプリに入力
+
+var DEFAULT_SETTINGS = {
+  dailyGoalMl: 2500,
+  slotMinutes: 120,
+  slotGoalMl: 300,
+  sleepLatencyMinutes: 60
+};
+
+// 移行データは公開ファイルには含めていません（必要な場合はApps Script側にだけ貼り付けます）
+var SEED_DAYS = [];
+
+function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheets_(ss);
+  var props = PropertiesService.getScriptProperties();
+  var token = props.getProperty('TOKEN');
+  if (!token) {
+    token = makeToken_();
+    props.setProperty('TOKEN', token);
+  }
+  seedIfEmpty_(ss);
+  Logger.log('セットアップ完了');
+  Logger.log('合言葉（トークン）: ' + token);
+  Logger.log('次に「デプロイ」→「新しいデプロイ」→ ウェブアプリ（次のユーザーとして実行: 自分 / アクセスできるユーザー: 全員）で公開し、ウェブアプリURLとこの合言葉をアプリに入力してください。');
+}
+
+function makeToken_() {
+  var hex = Utilities.getUuid().replace(/-/g, '');
+  return hex.slice(0, 4) + '-' + hex.slice(4, 8) + '-' +
+         hex.slice(8, 12) + '-' + hex.slice(12, 16);
+}
+
+function doGet() {
+  return ContentService
+    .createTextOutput('水分・睡眠記録の同期サーバーは動いています。アプリから接続してください。')
+    .setMimeType(ContentService.MimeType.TEXT);
+}
+
+function doPost(e) {
+  try {
+    var body = JSON.parse(e.postData.contents);
+    var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
+    if (!token) return json_({ ok: false, error: '先に setup を実行してください' });
+    if (body.token !== token) return json_({ ok: false, error: '合言葉が違います' });
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    ensureSheets_(ss);
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      var payload = body.payload || {};
+      if (body.action === 'getAll') return json_(getAll_(ss));
+      if (body.action === 'saveDay') {
+        saveDay_(ss, payload.day, payload.previousDate || null);
+        return json_({ ok: true });
+      }
+      if (body.action === 'saveSettings') {
+        saveSettings_(ss, payload.settings);
+        return json_({ ok: true, settings: readSettings_(ss) });
+      }
+      return json_({ ok: false, error: '不明な action: ' + body.action });
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    return json_({ ok: false, error: String((err && err.message) || err) });
+  }
+}
+
+function json_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- シート準備・初期投入 ----------
+
+function ensureSheets_(ss) {
+  ensureSheet_(ss, 'days', ['date', 'wakeAt', 'bedAt', 'sleepStartAt', 'goalMl'], 4);
+  ensureSheet_(ss, 'intakes', ['id', 'date', 'drankAt', 'amountMl'], 3);
+  ensureSheet_(ss, 'settings', ['key', 'value'], 1);
+}
+
+function ensureSheet_(ss, name, headers, textCols) {
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+  }
+  // 日付・時刻の文字列がシート側で日付型に変換されないよう書式を固定
+  sheet.getRange(1, 1, sheet.getMaxRows(), textCols).setNumberFormat('@');
+  return sheet;
+}
+
+function seedIfEmpty_(ss) {
+  var settingsSheet = ss.getSheetByName('settings');
+  if (settingsSheet.getLastRow() < 2) {
+    writeSettingsRows_(settingsSheet, DEFAULT_SETTINGS);
+  }
+  var daysSheet = ss.getSheetByName('days');
+  if (daysSheet.getLastRow() < 2) {
+    for (var i = 0; i < SEED_DAYS.length; i++) {
+      saveDay_(ss, SEED_DAYS[i], null);
+    }
+  }
+}
+
+// ---------- 読み取り ----------
+
+function getAll_(ss) {
+  var days = readDays_(ss);
+  var intakesByDate = {};
+  var rows = readRows_(ss.getSheetByName('intakes'));
+  for (var i = 0; i < rows.length; i++) {
+    var date = cellDate_(rows[i][1]);
+    if (!date) continue;
+    if (!intakesByDate[date]) intakesByDate[date] = [];
+    intakesByDate[date].push({
+      id: String(rows[i][0]),
+      drankAt: cellIso_(rows[i][2]),
+      amountMl: Number(rows[i][3]) || 0
+    });
+  }
+  for (var j = 0; j < days.length; j++) {
+    var list = intakesByDate[days[j].date] || [];
+    list.sort(function (a, b) { return a.drankAt < b.drankAt ? -1 : 1; });
+    days[j].intakes = list;
+  }
+  days.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  return { ok: true, settings: readSettings_(ss), days: days };
+}
+
+function readDays_(ss) {
+  var rows = readRows_(ss.getSheetByName('days'));
+  var days = [];
+  for (var i = 0; i < rows.length; i++) {
+    var date = cellDate_(rows[i][0]);
+    if (!date) continue;
+    days.push({
+      date: date,
+      wakeAt: cellIso_(rows[i][1]),
+      bedAt: cellIso_(rows[i][2]),
+      sleepStartAt: cellIso_(rows[i][3]),
+      goalMl: Number(rows[i][4]) || DEFAULT_SETTINGS.dailyGoalMl,
+      intakes: []
+    });
+  }
+  return days;
+}
+
+function readSettings_(ss) {
+  var settings = {};
+  for (var k in DEFAULT_SETTINGS) settings[k] = DEFAULT_SETTINGS[k];
+  var rows = readRows_(ss.getSheetByName('settings'));
+  for (var i = 0; i < rows.length; i++) {
+    var key = String(rows[i][0]);
+    if (key in DEFAULT_SETTINGS) {
+      var n = Number(rows[i][1]);
+      if (isFinite(n) && n > 0) settings[key] = n;
+    }
+  }
+  return settings;
+}
+
+function readRows_(sheet) {
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  return sheet.getRange(2, 1, last - 1, sheet.getLastColumn()).getValues();
+}
+
+// セルが日付型に変換されていた場合にも文字列へ戻す
+function cellDate_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return String(v);
+}
+
+function cellIso_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return v.toISOString();
+  }
+  return String(v);
+}
+
+// ---------- 書き込み ----------
+
+function saveDay_(ss, day, previousDate) {
+  if (!day || !/^\\d{4}-\\d{2}-\\d{2}$/.test(day.date) || !day.wakeAt) {
+    throw new Error('day の形式が正しくありません');
+  }
+  if (previousDate && previousDate !== day.date) {
+    deleteDay_(ss, previousDate);
+  }
+  var sheet = ss.getSheetByName('days');
+  var row = findRowByDate_(sheet, day.date);
+  if (row === -1) row = sheet.getLastRow() + 1;
+  sheet.getRange(row, 1, 1, 4).setNumberFormat('@');
+  sheet.getRange(row, 1, 1, 5).setValues([[
+    day.date,
+    day.wakeAt,
+    day.bedAt || '',
+    day.sleepStartAt || '',
+    Number(day.goalMl) || DEFAULT_SETTINGS.dailyGoalMl
+  ]]);
+  // 飲水記録はその日分を丸ごと入れ替える
+  deleteIntakes_(ss, day.date);
+  var intakes = day.intakes || [];
+  if (intakes.length > 0) {
+    var intakesSheet = ss.getSheetByName('intakes');
+    var start = intakesSheet.getLastRow() + 1;
+    var values = [];
+    for (var i = 0; i < intakes.length; i++) {
+      values.push([
+        String(intakes[i].id),
+        day.date,
+        intakes[i].drankAt,
+        Number(intakes[i].amountMl) || 0
+      ]);
+    }
+    intakesSheet.getRange(start, 1, values.length, 3).setNumberFormat('@');
+    intakesSheet.getRange(start, 1, values.length, 4).setValues(values);
+  }
+}
+
+function saveSettings_(ss, settings) {
+  if (!settings) throw new Error('settings がありません');
+  var clean = {};
+  for (var k in DEFAULT_SETTINGS) {
+    var n = Number(settings[k]);
+    clean[k] = isFinite(n) && n > 0 ? Math.round(n) : DEFAULT_SETTINGS[k];
+  }
+  writeSettingsRows_(ss.getSheetByName('settings'), clean);
+}
+
+function writeSettingsRows_(sheet, settings) {
+  var last = sheet.getLastRow();
+  if (last > 1) sheet.deleteRows(2, last - 1);
+  var values = [];
+  for (var k in DEFAULT_SETTINGS) values.push([k, settings[k]]);
+  sheet.getRange(2, 1, values.length, 2).setValues(values);
+}
+
+function findRowByDate_(sheet, date) {
+  var rows = readRows_(sheet);
+  for (var i = 0; i < rows.length; i++) {
+    if (cellDate_(rows[i][0]) === date) return i + 2;
+  }
+  return -1;
+}
+
+function deleteDay_(ss, date) {
+  var sheet = ss.getSheetByName('days');
+  var row = findRowByDate_(sheet, date);
+  if (row !== -1) sheet.deleteRow(row);
+  deleteIntakes_(ss, date);
+}
+
+function deleteIntakes_(ss, date) {
+  var sheet = ss.getSheetByName('intakes');
+  var rows = readRows_(sheet);
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (cellDate_(rows[i][1]) === date) sheet.deleteRow(i + 2);
+  }
+}
+`;
+
+      /* ---- constants & state ---- */
+      var DEFAULT_SETTINGS = {
+        dailyGoalMl: 2500,
+        slotMinutes: 120,
+        slotGoalMl: 300,
+        sleepLatencyMinutes: 60,
+      };
+      var LS_CONFIG = "hydration-sync-config-v1";
+      var LS_CACHE = "hydration-sync-cache-v1";
+
+      function loadJson(key) {
+        try {
+          var raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+      function saveJson(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          /* storage full / unavailable: keep running in-memory */
+        }
+      }
+
+      var config = loadJson(LS_CONFIG); // {url, token} | null
+      if (config && (!config.url || !config.token)) config = null;
+
+      var state = {
+        settings: Object.assign({}, DEFAULT_SETTINGS),
+        days: [], // newest first; day = {date,wakeAt,bedAt,sleepStartAt,goalMl,intakes[]}
+      };
+      var pending = { settings: false, days: {} }; // days: date -> {previousDate}
+      var hasData = false;
+      var lastSyncedAt = null;
+
+      var cache = loadJson(LS_CACHE);
+      if (cache && cache.days && cache.settings) {
+        state.settings = normalizeSettings(cache.settings);
+        state.days = cache.days.map(normalizeDay).filter(Boolean);
+        sortDays();
+        if (cache.pending) {
+          pending.settings = !!cache.pending.settings;
+          pending.days = cache.pending.days || {};
+        }
+        hasData = !!cache.hasData;
+        lastSyncedAt = cache.lastSyncedAt || null;
+      }
+
+      var syncStatus = !config
+        ? "unconfigured"
+        : hasPending()
+          ? "pending"
+          : "syncing";
+      var syncError = "";
+      var ui = {
+        showSettings: false,
+        showConnection: false,
+        showGuide: !hasData,
+        editDay: null, // date whose wake/intake editor is open (history)
+        adjustDay: null, // date whose sleep-onset adjuster is open
+        wakeEditOpen: false, // active day wake editor
+        intakeEditId: null,
+        continuedDate: null, // open day the user chose to keep recording
+        setupError: "",
+        connecting: false,
+        settingsMsg: "",
+        confirmDisconnect: false,
+      };
+
+      function persistCache() {
+        saveJson(LS_CACHE, {
+          settings: state.settings,
+          days: state.days,
+          pending: pending,
+          hasData: hasData,
+          lastSyncedAt: lastSyncedAt,
+        });
+      }
+
+      /* ---- normalization & derived data ---- */
+      function normalizeSettings(s) {
+        var out = Object.assign({}, DEFAULT_SETTINGS);
+        if (s) {
+          for (var k in DEFAULT_SETTINGS) {
+            var n = Number(s[k]);
+            if (isFinite(n) && n > 0) out[k] = Math.round(n);
+          }
+        }
+        return out;
+      }
+      function normalizeDay(d) {
+        if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !d.wakeAt) return null;
+        var intakes = (d.intakes || [])
+          .filter(function (it) { return it && it.drankAt; })
+          .map(function (it) {
+            return {
+              id: String(it.id || newId()),
+              drankAt: it.drankAt,
+              amountMl: Math.round(Number(it.amountMl) || 0),
+            };
+          })
+          .sort(function (a, b) { return a.drankAt < b.drankAt ? -1 : 1; });
+        return {
+          date: d.date,
+          wakeAt: d.wakeAt,
+          bedAt: d.bedAt || null,
+          sleepStartAt: d.sleepStartAt || null,
+          goalMl: Math.round(Number(d.goalMl) || DEFAULT_SETTINGS.dailyGoalMl),
+          intakes: intakes,
+        };
+      }
+      function sortDays() {
+        state.days.sort(function (a, b) {
+          if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+          return a.wakeAt < b.wakeAt ? 1 : -1;
+        });
+      }
+      function findDay(date) {
+        for (var i = 0; i < state.days.length; i++) {
+          if (state.days[i].date === date) return state.days[i];
+        }
+        return null;
+      }
+      function totalMl(day) {
+        return day.intakes.reduce(function (s, it) { return s + it.amountMl; }, 0);
+      }
+      function nextDayAfter(day) {
+        var best = null;
+        for (var i = 0; i < state.days.length; i++) {
+          var d = state.days[i];
+          if (d.wakeAt > day.wakeAt && (!best || d.wakeAt < best.wakeAt)) best = d;
+        }
+        return best;
+      }
+      function sleepMinutes(day) {
+        if (!day.sleepStartAt) return null;
+        var next = nextDayAfter(day);
+        if (!next) return null;
+        var mins = Math.round(
+          (new Date(next.wakeAt).getTime() - new Date(day.sleepStartAt).getTime()) / 60000
+        );
+        return mins >= 0 ? mins : null;
+      }
+      /* Rollover "closed without bedtime" stores bedAt = next wake time as a
+         closed marker (same convention as the original app). Detect it so the
+         UI can say 就寝 未記録 instead of showing that wake time as bedtime. */
+      function isBedMarker(day) {
+        if (!day.bedAt) return false;
+        var next = nextDayAfter(day);
+        return !!next && day.bedAt === next.wakeAt;
+      }
+      function activeDay() {
+        var latest = state.days[0] || null;
+        return latest && !latest.bedAt ? latest : null;
+      }
+      function hasPending() {
+        return pending.settings || Object.keys(pending.days).length > 0;
+      }
+      function newId() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return "id-" + Date.now().toString(36) + "-" +
+          Math.floor(Math.random() * 1e9).toString(36);
+      }
+
+      /* ---- time helpers (display in device-local time) ---- */
+      function localDateStr(d) {
+        var pad = function (n) { return String(n).padStart(2, "0"); };
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+      }
+      function fmtTime(iso) {
+        var d = new Date(iso);
+        return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+      function fmtDateLabel(dateStr) {
+        var d = new Date(dateStr + "T00:00:00");
+        var weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+        return (d.getMonth() + 1) + "月" + d.getDate() + "日（" +
+          weekdays[d.getDay()] + "）";
+      }
+      function fmtDuration(minutes) {
+        var h = Math.floor(minutes / 60);
+        var m = minutes % 60;
+        return h > 0 ? h + "時間" + m + "分" : m + "分";
+      }
+      function toLocalInputValue(iso) {
+        var d = new Date(iso);
+        var pad = function (n) { return String(n).padStart(2, "0"); };
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" +
+          pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* ---- API: POST text/plain to avoid CORS preflight ---- */
+      function api(action, payload) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
+        var opts = {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            token: config.token,
+            action: action,
+            payload: payload || {},
+          }),
+        };
+        if (ctrl) opts.signal = ctrl.signal;
+        return fetch(config.url, opts)
+          .then(function (res) {
+            return res.text().then(function (text) {
+              var data = null;
+              try { data = JSON.parse(text); } catch (e) { /* not JSON */ }
+              if (!data) {
+                throw new Error("サーバーの応答が読めませんでした。ウェブアプリURL（…/exec）が正しいか確認してください");
+              }
+              if (!res.ok || !data.ok) {
+                throw new Error(data.error || ("通信エラー（" + res.status + "）"));
+              }
+              return data;
+            });
+          })
+          .catch(function (e) {
+            if (e && e.name === "AbortError") {
+              throw new Error("通信がタイムアウトしました。再試行してください");
+            }
+            if (e instanceof TypeError || (e && e.name === "TypeError")) {
+              throw new Error("通信できませんでした（オフラインか、URLが違う可能性があります）");
+            }
+            throw e;
+          })
+          .then(
+            function (v) { if (timer) clearTimeout(timer); return v; },
+            function (e) { if (timer) clearTimeout(timer); throw e; }
+          );
+      }
+
+      /* ---- sync engine: push pending, then pull ---- */
+      var flushTimer = null;
+      var flushing = false;
+      var flushAgain = false;
+      var pulling = false;
+
+      function setStatus(status, error) {
+        syncStatus = status;
+        syncError = error || "";
+        renderSyncBar();
+      }
+      function scheduleFlush() {
+        renderSyncBar();
+        if (!config) return;
+        clearTimeout(flushTimer);
+        flushTimer = setTimeout(flushPending, 350);
+      }
+      function flushPending() {
+        if (!config) return Promise.resolve();
+        if (flushing) { flushAgain = true; return Promise.resolve(); }
+        if (!hasPending()) {
+          if (syncStatus !== "syncing") setStatus("synced");
+          return Promise.resolve();
+        }
+        flushing = true;
+        setStatus("syncing");
+        var chain = Promise.resolve();
+        if (pending.settings) {
+          chain = chain.then(function () {
+            var snap = JSON.stringify(state.settings);
+            return api("saveSettings", { settings: state.settings }).then(function () {
+              if (JSON.stringify(state.settings) === snap) pending.settings = false;
+              persistCache();
+            });
+          });
+        }
+        Object.keys(pending.days).forEach(function (date) {
+          chain = chain.then(function () {
+            var day = findDay(date);
+            if (!day) { delete pending.days[date]; persistCache(); return; }
+            var snap = JSON.stringify(day);
+            var prev = pending.days[date] ? pending.days[date].previousDate : null;
+            return api("saveDay", { day: day, previousDate: prev }).then(function () {
+              var now = findDay(date);
+              if (pending.days[date] && now && JSON.stringify(now) === snap) {
+                delete pending.days[date];
+              }
+              persistCache();
+            });
+          });
+        });
+        return chain
+          .then(function () {
+            lastSyncedAt = new Date().toISOString();
+            setStatus(hasPending() ? "pending" : "synced");
+          })
+          .catch(function (e) {
+            setStatus("error", e.message || String(e));
+          })
+          .then(function () {
+            flushing = false;
+            persistCache();
+            renderSyncBar();
+            if (flushAgain) {
+              flushAgain = false;
+              if (hasPending()) scheduleFlush();
+            }
+          });
+      }
+      function applyServer(data) {
+        var serverDays = (data.days || []).map(normalizeDay).filter(Boolean);
+        var serverSettings = normalizeSettings(data.settings);
+        /* Overlay unsent local changes so a pull never clobbers them. */
+        Object.keys(pending.days).forEach(function (date) {
+          var local = findDay(date);
+          var prev = pending.days[date].previousDate;
+          serverDays = serverDays.filter(function (d) {
+            return d.date !== date && d.date !== prev;
+          });
+          if (local) serverDays.push(local);
+        });
+        state.days = serverDays;
+        sortDays();
+        if (!pending.settings) state.settings = serverSettings;
+        hasData = true;
+        persistCache();
+      }
+      function syncNow() {
+        if (!config || pulling) return Promise.resolve();
+        pulling = true;
+        return flushPending()
+          .then(function () {
+            if (hasPending()) return null; // push failed; keep local, show error
+            setStatus("syncing");
+            return api("getAll", {});
+          })
+          .then(function (data) {
+            if (!data) return;
+            applyServer(data);
+            lastSyncedAt = new Date().toISOString();
+            ui.setupError = "";
+            setStatus(hasPending() ? "pending" : "synced");
+            persistCache();
+            renderMain();
+            if (hasPending()) scheduleFlush();
+          })
+          .catch(function (e) {
+            var msg = e.message || String(e);
+            if (!hasData) ui.setupError = msg;
+            setStatus("error", msg);
+            renderMain();
+          })
+          .then(function () { pulling = false; });
+      }
+
+      /* ---- mutations: update local state, queue for sync ---- */
+      function commitDay(day, previousDate) {
+        if (previousDate && previousDate !== day.date) {
+          state.days = state.days.filter(function (d) { return d.date !== previousDate; });
+          var carried = pending.days[previousDate];
+          delete pending.days[previousDate];
+          var serverDate = carried && carried.previousDate
+            ? carried.previousDate
+            : previousDate;
+          pending.days[day.date] = {
+            previousDate: serverDate === day.date ? null : serverDate,
+          };
+        } else if (!pending.days[day.date]) {
+          pending.days[day.date] = { previousDate: null };
+        }
+        var existing = findDay(day.date);
+        if (existing && existing !== day) {
+          state.days[state.days.indexOf(existing)] = day;
+        } else if (!existing) {
+          state.days.push(day);
+        }
+        sortDays();
+        persistCache();
+        renderMain();
+        scheduleFlush();
+      }
+      function commitSettings(next) {
+        state.settings = normalizeSettings(next);
+        pending.settings = true;
+        persistCache();
+        renderMain();
+        scheduleFlush();
+      }
+
+      /* ---- sync bar & toast ---- */
+      function renderSyncBar() {
+        var dot = document.getElementById("sync-dot");
+        var text = document.getElementById("sync-text");
+        var actions = document.getElementById("sync-actions");
+        if (!dot || !text || !actions) return;
+        var dotClass = "sync-dot";
+        var html = "";
+        var btn = "";
+        if (!config) {
+          html = "<strong>未設定</strong>　Google連携のセットアップが必要です";
+        } else if (syncStatus === "syncing") {
+          dotClass += " busy";
+          html = "<strong>同期中…</strong>";
+        } else if (syncStatus === "synced") {
+          dotClass += " ok";
+          html = "<strong>同期済み</strong>" +
+            (lastSyncedAt ? "　" + fmtTime(lastSyncedAt) + " 時点" : "");
+          btn = '<button type="button" class="sync-btn" data-action="sync-now">同期</button>';
+        } else if (syncStatus === "pending") {
+          dotClass += " warn";
+          html = "<strong>未送信の変更があります</strong>　自動で送り直します";
+          btn = '<button type="button" class="sync-btn" data-action="retry">再試行</button>';
+        } else if (syncStatus === "error") {
+          dotClass += " err";
+          html = "<strong>同期エラー</strong>　" + esc(syncError) +
+            (hasPending() ? "（変更はこの端末に保持しています）" : "");
+          btn = '<button type="button" class="sync-btn" data-action="retry">再試行</button>';
+        }
+        dot.className = dotClass;
+        text.innerHTML = html;
+        actions.innerHTML = btn;
+      }
+
+      var toastTimer = null;
+      function showToast(msg, isError) {
+        var el = document.getElementById("toast");
+        el.textContent = msg;
+        el.className = "show" + (isError ? " error" : "");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.className = ""; }, 3600);
+      }
+
+      /* ---- main render (preserves typed input values across re-renders) ---- */
+      function renderMain(exceptIds) {
+        var app = document.getElementById("app");
+        var saved = {};
+        app.querySelectorAll("input[id], textarea[id]").forEach(function (el) {
+          if (!exceptIds || exceptIds.indexOf(el.id) === -1) saved[el.id] = el.value;
+        });
+        app.innerHTML = hasData ? appHtml() : setupHtml();
+        Object.keys(saved).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && el.value !== saved[id]) el.value = saved[id];
+        });
+        var pre = document.getElementById("gas-code");
+        if (pre) pre.textContent = GAS_CODE;
+        renderSyncBar();
+      }
+
+      function setupHtml() {
+        var today = fmtDateLabel(localDateStr(new Date()));
+        return (
+          '<p class="date-line">' + today + "</p>" +
+          "<h1>水分・睡眠記録</h1>" +
+          '<section class="card accent-border">' +
+          "<h2>初回セットアップ</h2>" +
+          '<p class="small dim mt-2">記録はあなたのGoogleスプレッドシートに保存され、このページと自動で同期します。' +
+          "下の手順でApps Scriptのウェブアプリを作り、そのURLと合言葉（トークン）を入力してください。一度入力すれば、次回からは自動で読み込みます。</p>" +
+          '<label class="field-label" for="setup-url">ウェブアプリURL</label>' +
+          '<input type="url" id="setup-url" inputmode="url" autocomplete="off" ' +
+          'placeholder="https://script.google.com/macros/s/…/exec" value="' +
+          esc(config ? config.url : "") + '">' +
+          '<label class="field-label" for="setup-token">合言葉（トークン）</label>' +
+          '<input type="text" id="setup-token" autocomplete="off" ' +
+          'placeholder="setup実行時のログに表示された合言葉" value="' +
+          esc(config ? config.token : "") + '">' +
+          (ui.setupError
+            ? '<div class="error-box" role="alert">接続できませんでした：' +
+              esc(ui.setupError) + "<br>URLと合言葉、デプロイの「アクセスできるユーザー：全員」を確認してください。</div>"
+            : "") +
+          '<button type="button" class="btn mt-4" data-action="connect"' +
+          (ui.connecting ? " disabled" : "") + ">" +
+          (ui.connecting ? "接続中…" : "保存して接続") + "</button>" +
+          '<p class="hint mt-2">URLと合言葉はこの端末の中だけに保存されます。知っている人は記録を読み書きできるので、他の人に共有しないでください。</p>' +
+          "</section>" +
+          guideSectionHtml()
+        );
+      }
+
+      function guideSectionHtml() {
+        var steps =
+          '<ol class="guide-steps">' +
+          "<li>Googleドライブで新しいスプレッドシートを作ります（名前は例：「水分・睡眠記録データ」）。</li>" +
+          "<li>そのスプレッドシートで <code>拡張機能 → Apps Script</code> を開きます。</li>" +
+          "<li>最初から入っているコードを全部消し、下のコードを貼り付けて保存します（Ctrl+S）。</li>" +
+          "<li>上部の関数選択で <code>setup</code> を選び、<code>実行</code> を押します。初回は承認画面が出るので、" +
+          "「権限を確認」→ アカウント選択 →「詳細」→「（プロジェクト名）に移動」→「許可」の順に進めてください。</li>" +
+          "<li>実行ログに表示される <strong>合言葉（トークン）</strong> をコピーします。" +
+          "（既存の記録 12月12日・13日分もこのとき投入されます）</li>" +
+          "<li><code>デプロイ → 新しいデプロイ</code> を開き、種類は <code>ウェブアプリ</code>、" +
+          "「次のユーザーとして実行：<strong>自分</strong>」、「アクセスできるユーザー：<strong>全員</strong>」にしてデプロイします。</li>" +
+          "<li>表示された <strong>ウェブアプリURL</strong>（…/exec で終わるもの）と合言葉を、このページのセットアップ欄に入力して「保存して接続」を押します。</li>" +
+          "<li>AndroidのChromeでこのページを開き、メニュー（⋮）→「ホーム画面に追加」すると、" +
+          "ホーム画面のアイコンから直接開けます。</li>" +
+          "</ol>" +
+          '<p class="small dim mt-3">コードを後から直した場合は、「デプロイを管理 → 編集 → バージョン：新バージョン」で再デプロイしないと反映されません。' +
+          "記録の本体はスプレッドシートの days / intakes / settings シートにあり、直接開いて確認・修正もできます。</p>" +
+          '<button type="button" class="btn outline mt-3" data-action="copy-gas">Apps Scriptコードをコピー</button>' +
+          '<pre class="gas-code" id="gas-code" aria-label="Apps Scriptコード全文"></pre>';
+        return (
+          '<section class="block">' +
+          '<button type="button" class="section-head" data-action="toggle-guide" aria-expanded="' +
+          ui.showGuide + '"><h2>セットアップ手順</h2>' +
+          '<span class="toggle-label">' + (ui.showGuide ? "閉じる" : "開く") + "</span></button>" +
+          (ui.showGuide ? '<div class="card" style="margin-top:4px">' + steps + "</div>" : "") +
+          "</section>"
+        );
+      }
+
+      function connectionHtml() {
+        return (
+          '<section class="block">' +
+          '<button type="button" class="section-head" data-action="toggle-connection" aria-expanded="' +
+          ui.showConnection + '"><h2>Google連携の設定</h2>' +
+          '<span class="toggle-label">' + (ui.showConnection ? "閉じる" : "開く") + "</span></button>" +
+          (ui.showConnection
+            ? '<div class="card" style="margin-top:4px">' +
+              '<label class="field-label" for="conn-url">ウェブアプリURL</label>' +
+              '<input type="url" id="conn-url" inputmode="url" autocomplete="off" value="' +
+              esc(config ? config.url : "") + '">' +
+              '<label class="field-label" for="conn-token">合言葉（トークン）</label>' +
+              '<input type="text" id="conn-token" autocomplete="off" value="' +
+              esc(config ? config.token : "") + '">' +
+              '<button type="button" class="btn mt-4" data-action="save-connection">保存して同期</button>' +
+              '<p class="hint mt-2">URLと合言葉はこの端末の中だけに保存されます。知っている人は記録を読み書きできるので、他の人に共有しないでください。</p>' +
+              '<button type="button" class="btn ghost mt-2" data-action="disconnect">' +
+              (ui.confirmDisconnect
+                ? "もう一度押すと連携を解除します（記録はシートとこの端末に残ります）"
+                : "連携を解除") +
+              "</button></div>"
+            : '<p class="small dim">' +
+              (config ? "連携中：" + esc(config.url) : "未設定") + "</p>") +
+          "</section>"
+        );
+      }
+
+      function settingsHtml() {
+        var s = state.settings;
+        function field(label, key, unit, hint) {
+          return (
+            '<label class="field-label" for="set-' + key + '">' + label + "</label>" +
+            '<div class="input-row"><input type="number" inputmode="numeric" id="set-' +
+            key + '" value="' + s[key] + '" style="max-width:160px">' +
+            '<span class="unit">' + unit + "</span></div>" +
+            (hint ? '<p class="hint">' + hint + "</p>" : "")
+          );
+        }
+        return (
+          '<section class="block">' +
+          '<button type="button" class="section-head" data-action="toggle-settings" aria-expanded="' +
+          ui.showSettings + '"><h2>設定</h2>' +
+          '<span class="toggle-label">' + (ui.showSettings ? "閉じる" : "開く") + "</span></button>" +
+          (ui.showSettings
+            ? '<div class="card" style="margin-top:4px">' +
+              field("1日の目標量", "dailyGoalMl", "ml", "変更は次に開始する日から反映されます") +
+              field("時間帯の長さ", "slotMinutes", "分", "例：120分なら2時間ごとに区切ります") +
+              field("時間帯ごとの目安量", "slotGoalMl", "ml") +
+              field("就寝ボタンを押してから眠るまでの目安", "sleepLatencyMinutes", "分",
+                "入眠時刻の初期値に使います。あとから調整できます") +
+              '<button type="button" class="btn mt-4" data-action="save-settings">設定を保存</button>' +
+              (ui.settingsMsg
+                ? '<p class="small mt-2" style="color:var(--accent)">' + esc(ui.settingsMsg) + "</p>"
+                : "") +
+              "</div>"
+            : '<p class="small dim num">目標 ' + s.dailyGoalMl.toLocaleString() +
+              " ml / 日 · " + s.slotMinutes + "分ごとに " + s.slotGoalMl +
+              " ml · 入眠まで約" + s.sleepLatencyMinutes + "分</p>") +
+          "</section>"
+        );
+      }
+
+      /* ---- day sections ---- */
+      function progressHtml(day, cumulativeTarget) {
+        var total = totalMl(day);
+        var goal = day.goalMl || state.settings.dailyGoalMl;
+        var frac = goal > 0 ? Math.min(1, total / goal) : 0;
+        var size = 196, stroke = 16;
+        var r = (size - stroke) / 2;
+        var c = 2 * Math.PI * r;
+        var marker = "";
+        var legend = "<span>0</span><span>目標 " + goal.toLocaleString() + " ml</span>";
+        if (cumulativeTarget != null && goal > 0) {
+          var pct = Math.min(100, (cumulativeTarget / goal) * 100);
+          marker = '<div class="progress-marker" style="left:' + pct +
+            '%" title="いまの累計目安"></div>';
+          legend = '<span class="marker-label">累計目安 ' +
+            cumulativeTarget.toLocaleString() + " ml</span><span>目標 " +
+            goal.toLocaleString() + " ml</span>";
+        }
+        return (
+          '<div class="ring-wrap" role="img" aria-label="今日の合計 ' + total +
+          " ml、目標 " + goal + ' ml">' +
+          '<svg width="' + size + '" height="' + size + '">' +
+          '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r +
+          '" fill="none" stroke="var(--border)" stroke-width="' + stroke + '"/>' +
+          '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r +
+          '" fill="none" stroke="var(--accent)" stroke-width="' + stroke +
+          '" stroke-linecap="round" stroke-dasharray="' + c +
+          '" stroke-dashoffset="' + c * (1 - frac) + '"/></svg>' +
+          '<div class="ring-center"><div class="ring-total num">' +
+          total.toLocaleString() + '<span class="ml">ml</span></div>' +
+          '<div class="ring-sub num">目標 ' + goal.toLocaleString() + " ml（" +
+          Math.round(frac * 100) + "%）</div>" +
+          (total < goal
+            ? '<div class="ring-sub num">あと ' + (goal - total).toLocaleString() + " ml</div>"
+            : '<div class="ring-sub achieved">目標達成</div>') +
+          "</div></div>" +
+          '<div class="progress-track"><div class="progress-fill" style="width:' +
+          frac * 100 + '%"></div>' + marker + "</div>" +
+          '<div class="progress-legend num">' + legend + "</div>"
+        );
+      }
+
+      function wakeEditorHtml(day) {
+        return (
+          '<div class="editor">' +
+          '<label class="field-label" for="wake-edit-' + day.date + '">起床した時刻</label>' +
+          '<div class="input-row"><input type="datetime-local" id="wake-edit-' +
+          day.date + '" value="' + toLocalInputValue(day.wakeAt) + '">' +
+          '<button type="button" class="btn" data-action="save-wake" data-date="' +
+          day.date + '">保存</button></div></div>'
+        );
+      }
+
+      function sleepAdjusterHtml(day) {
+        if (!day.bedAt) return "";
+        var marker = isBedMarker(day);
+        var intro = day.sleepStartAt
+          ? (marker ? "" : "就寝 " + fmtTime(day.bedAt) + " → ") +
+            "入眠の目安 " + fmtTime(day.sleepStartAt)
+          : "就寝時刻は記録されていません。眠りについた時刻が分かれば入力してください。";
+        return (
+          '<div class="editor">' +
+          (intro ? '<p class="small num">' + intro + "</p>" : "") +
+          '<label class="field-label" for="sleep-adj-' + day.date +
+          '">実際に眠りについた時刻</label>' +
+          '<div class="input-row"><input type="datetime-local" id="sleep-adj-' +
+          day.date + '" value="' +
+          (day.sleepStartAt ? toLocalInputValue(day.sleepStartAt) : "") + '">' +
+          '<button type="button" class="btn" data-action="save-sleep" data-date="' +
+          day.date + '">保存</button></div></div>'
+        );
+      }
+
+      function intakeRowHtml(day, it) {
+        var editing = ui.intakeEditId === it.id;
+        var html =
+          "<li><div class=\"intake-head\">" +
+          '<span class="num">' + fmtTime(it.drankAt) + " · " + it.amountMl + " ml</span>" +
+          '<span class="intake-actions">' +
+          '<button type="button" class="link-btn" data-action="intake-edit" data-id="' +
+          esc(it.id) + '" aria-expanded="' + editing + '">修正</button>' +
+          '<button type="button" class="link-btn dim-link" data-action="intake-delete" data-date="' +
+          day.date + '" data-id="' + esc(it.id) + '">削除</button>' +
+          "</span></div>";
+        if (editing) {
+          html +=
+            '<div class="editor">' +
+            '<label class="field-label" for="intake-time-' + esc(it.id) + '">飲んだ時刻</label>' +
+            '<input type="datetime-local" id="intake-time-' + esc(it.id) +
+            '" value="' + toLocalInputValue(it.drankAt) + '">' +
+            '<label class="field-label" for="intake-amount-' + esc(it.id) + '">量（ml）</label>' +
+            '<div class="input-row"><input type="number" inputmode="numeric" id="intake-amount-' +
+            esc(it.id) + '" value="' + it.amountMl + '">' +
+            '<button type="button" class="btn" data-action="intake-save" data-date="' +
+            day.date + '" data-id="' + esc(it.id) + '">保存</button></div></div>';
+        }
+        return html + "</li>";
+      }
+
+      function dayIntakesEditorHtml(day) {
+        var list = day.intakes.length
+          ? '<ul class="rows">' +
+            day.intakes.map(function (it) { return intakeRowHtml(day, it); }).join("") +
+            "</ul>"
+          : '<p class="small dim mt-2">この日の飲水記録はありません。</p>';
+        return (
+          '<p class="small" style="font-weight:600;margin-top:12px">飲水の記録</p>' + list +
+          '<div class="editor"><p class="small" style="font-weight:600">記録し忘れた分を追加</p>' +
+          '<label class="field-label" for="add-time-' + day.date + '">飲んだ時刻</label>' +
+          '<input type="datetime-local" id="add-time-' + day.date + '" value="' +
+          day.date + 'T12:00">' +
+          '<label class="field-label" for="add-amount-' + day.date + '">量（ml）</label>' +
+          '<div class="input-row"><input type="number" inputmode="numeric" id="add-amount-' +
+          day.date + '" placeholder="例：200">' +
+          '<button type="button" class="btn" data-action="history-add-intake" data-date="' +
+          day.date + '">追加</button></div></div>'
+        );
+      }
+
+      function recoveryHtml(prevDay) {
+        return (
+          '<section class="card accent-border">' +
+          "<h2>前回の記録が終わっていません</h2>" +
+          '<p class="small dim mt-2">' + fmtDateLabel(prevDay.date) + " " +
+          fmtTime(prevDay.wakeAt) +
+          " 起床の記録が、就寝ボタンを押さないまま残っています。寝た時刻を入れて締めると、今日の記録を新しく始められます。</p>" +
+          '<label class="field-label" for="rollover-bed">就寝した時刻（布団に入った頃）</label>' +
+          '<input type="datetime-local" id="rollover-bed" min="' +
+          toLocalInputValue(prevDay.wakeAt) + '" max="' +
+          toLocalInputValue(new Date().toISOString()) + '">' +
+          '<p class="hint">入眠の目安（就寝＋約' + state.settings.sleepLatencyMinutes +
+          "分）は自動で入ります。あとから調整できます。</p>" +
+          '<button type="button" class="btn mt-3" data-action="rollover-close" data-date="' +
+          prevDay.date + '">この時刻で締めて起床スタート</button>' +
+          '<button type="button" class="btn outline mt-2" data-action="rollover-skip" data-date="' +
+          prevDay.date + '">就寝時刻を記録せずに起床スタート</button>' +
+          '<button type="button" class="btn ghost" data-action="rollover-continue" data-date="' +
+          prevDay.date + '">まだ寝ていないので、このまま記録を続ける</button>' +
+          "</section>"
+        );
+      }
+
+      function startHtml(lastNight) {
+        var night = "";
+        if (lastNight && lastNight.bedAt && lastNight.sleepStartAt) {
+          night = '<p class="small dim mt-3 num">昨夜は ' +
+            (isBedMarker(lastNight) ? "" : fmtTime(lastNight.bedAt) + " に就寝、") +
+            "入眠の目安は " + fmtTime(lastNight.sleepStartAt) +
+            " です。スタートを押すと昨夜の睡眠時間が確定します。</p>";
+        }
+        return (
+          '<section class="mt-4"><p style="font-size:18px;font-weight:700;margin:0">おはようございます</p>' +
+          '<p class="small dim mt-2">起きたらスタートを押してください。そこから就寝まで、時間帯ごとの目安に沿って水分を記録できます。</p>' +
+          night +
+          '<button type="button" class="btn mt-4" data-action="start-day" style="min-height:64px;font-size:18px">起床スタート</button></section>'
+        );
+      }
+
+      function finishedHtml(day) {
+        var meta = fmtTime(day.wakeAt) + " 起床";
+        if (day.bedAt && !isBedMarker(day)) meta += " · " + fmtTime(day.bedAt) + " 就寝";
+        if (day.sleepStartAt) meta += " · 入眠の目安 " + fmtTime(day.sleepStartAt);
+        return (
+          '<section class="mt-4"><p style="font-size:18px;font-weight:700;margin:0">今日の記録は終了しています</p>' +
+          '<p class="small dim mt-2 num">' + meta + "</p>" +
+          progressHtml(day, null) +
+          '<button type="button" class="link-btn mt-2" data-action="toggle-adjust" data-date="' +
+          day.date + '" aria-expanded="' + (ui.adjustDay === day.date) +
+          '">入眠時刻を修正する</button>' +
+          (ui.adjustDay === day.date ? sleepAdjusterHtml(day) : "") +
+          '<p class="small dim center mt-3">明日の朝、起床スタートを押すと新しい1日が始まります。</p></section>'
+        );
+      }
+
+      function activeHtml(day, lastNight, todayStr) {
+        var s = state.settings;
+        var now = new Date();
+        var wake = new Date(day.wakeAt).getTime();
+        var slotMs = s.slotMinutes * 60000;
+        var currentIdx = Math.floor((now.getTime() - wake) / slotMs);
+        if (currentIdx < 0) currentIdx = 0;
+        var endBound = Math.min(now.getTime(), wake + 36 * 3600000);
+        var count = Math.max(1, Math.min(24, Math.ceil((endBound - wake) / slotMs)));
+        if (currentIdx >= count) count = currentIdx + 1;
+        var slots = [];
+        for (var i = 0; i < count; i++) {
+          var start = wake + i * slotMs;
+          var end = start + slotMs;
+          var drunk = day.intakes.reduce(function (sum, it) {
+            var t = new Date(it.drankAt).getTime();
+            return t >= start && t < end ? sum + it.amountMl : sum;
+          }, 0);
+          slots.push({ start: start, end: end, drunk: drunk });
+        }
+        var current = slots[currentIdx];
+        var cumulativeTarget = Math.min(
+          day.goalMl || s.dailyGoalMl,
+          (currentIdx + 1) * s.slotGoalMl
+        );
+        var total = totalMl(day);
+
+        var html = "";
+
+        /* last night */
+        if (lastNight && sleepMinutes(lastNight) != null) {
+          html +=
+            '<section class="card"><div class="history-head"><h2>昨夜の睡眠</h2>' +
+            '<span class="num" style="font-size:20px;font-weight:800">' +
+            fmtDuration(sleepMinutes(lastNight)) + "</span></div>" +
+            '<p class="small dim mt-1 num">入眠 ' +
+            (lastNight.sleepStartAt ? fmtTime(lastNight.sleepStartAt) : "—") +
+            " → 起床 " + fmtTime(day.wakeAt) +
+            (lastNight.bedAt && !isBedMarker(lastNight)
+              ? "（就寝ボタン " + fmtTime(lastNight.bedAt) + "）"
+              : "") +
+            "</p>" +
+            '<button type="button" class="link-btn" data-action="toggle-adjust" data-date="' +
+            lastNight.date + '" aria-expanded="' + (ui.adjustDay === lastNight.date) +
+            '">入眠時刻を調整する</button>' +
+            (ui.adjustDay === lastNight.date ? sleepAdjusterHtml(lastNight) : "") +
+            "</section>";
+        }
+
+        /* progress */
+        html +=
+          '<section class="mt-4">' +
+          (day.date !== todayStr
+            ? '<p class="small center" style="color:var(--warn);font-weight:600">' +
+              fmtDateLabel(day.date) + "の記録を継続中です</p>"
+            : "") +
+          '<p class="small dim center num" style="margin:4px 0 0">' +
+          fmtTime(day.wakeAt) + " 起床" +
+          '<button type="button" class="link-btn" data-action="toggle-wake-edit" aria-expanded="' +
+          ui.wakeEditOpen + '">起床時刻を修正</button></p>' +
+          (ui.wakeEditOpen ? wakeEditorHtml(day) : "") +
+          progressHtml(day, cumulativeTarget) +
+          "</section>";
+
+        /* current slot guidance */
+        if (current) {
+          var slotLine = current.drunk >= s.slotGoalMl
+            ? '<p class="small mt-1 num" style="color:var(--accent);font-weight:700">この時間帯の目安を達成しています（' +
+              current.drunk + " ml）</p>"
+            : '<p class="small mt-1 num">この時間帯は あと ' +
+              (s.slotGoalMl - current.drunk) + " ml が目安です</p>";
+          var cumLine = total >= cumulativeTarget
+            ? '<p class="small mt-1 num" style="color:var(--accent);font-weight:700">累計も目安（' +
+              cumulativeTarget.toLocaleString() + " ml）に届いています</p>"
+            : '<p class="small mt-1 num">累計目安 ' + cumulativeTarget.toLocaleString() +
+              " ml まで あと " + (cumulativeTarget - total).toLocaleString() + " ml</p>";
+          html +=
+            '<section class="card"><p class="small dim" style="margin:0">いまの時間帯</p>' +
+            '<p class="num" style="font-size:18px;font-weight:700;margin:2px 0 0">' +
+            fmtTime(new Date(current.start).toISOString()) + "〜" +
+            fmtTime(new Date(current.end).toISOString()) +
+            '<span style="font-size:15px;font-weight:600">　目安 ' + s.slotGoalMl +
+            " ml</span></p>" + slotLine + cumLine + "</section>";
+        }
+
+        /* quick add */
+        html +=
+          '<section class="block"><h2>飲んだら記録</h2>' +
+          '<button type="button" class="btn sip-btn mt-3" data-action="add-amount" data-ml="20" ' +
+          'aria-label="一口飲んだ（20 ml を追加）">一口　+20 ml</button>' +
+          '<p class="hint center">一口は約15〜20 mlとして、20 mlで記録します</p>' +
+          '<div class="amount-grid">' +
+          [50, 100, 150, 200, 250].map(function (ml) {
+            return '<button type="button" class="amount-btn num" data-action="add-amount" data-ml="' +
+              ml + '">' + ml + " ml</button>";
+          }).join("") +
+          "</div>" +
+          '<div class="input-row mt-3">' +
+          '<label class="sr-only" for="custom-ml">その他の量（ml）</label>' +
+          '<input type="number" inputmode="numeric" id="custom-ml" placeholder="その他の量" style="margin-top:0">' +
+          '<span class="unit">ml</span>' +
+          '<button type="button" class="btn" data-action="add-custom">追加</button></div>' +
+          "</section>";
+
+        /* slot timeline */
+        html +=
+          '<section class="block"><h2>時間帯ごとの記録</h2><ul class="slot-list">' +
+          slots.map(function (slot, idx) {
+            var pct = Math.min(100, (slot.drunk / s.slotGoalMl) * 100);
+            return (
+              '<li class="slot' + (idx === currentIdx ? " current" : "") + '">' +
+              '<div class="slot-head num"><span class="slot-time">' +
+              fmtTime(new Date(slot.start).toISOString()) + "〜" +
+              fmtTime(new Date(slot.end).toISOString()) +
+              (idx === currentIdx ? '<span class="slot-now">いま</span>' : "") +
+              '</span><span class="slot-amount">' + slot.drunk + " / " +
+              s.slotGoalMl + " ml</span></div>" +
+              '<div class="slot-bar"><div style="width:' + pct + '%"></div></div></li>'
+            );
+          }).join("") +
+          "</ul></section>";
+
+        /* today's intakes */
+        if (day.intakes.length) {
+          html +=
+            '<section class="block"><h2>今日の記録</h2><ul class="rows">' +
+            day.intakes.slice().reverse().map(function (it) {
+              return intakeRowHtml(day, it);
+            }).join("") +
+            "</ul></section>";
+        }
+
+        /* bedtime */
+        html +=
+          '<section class="block">' +
+          '<button type="button" class="btn bed" data-action="bed" style="min-height:64px;font-size:18px">就寝</button>' +
+          '<p class="small dim center mt-2">押した時刻から約' + s.sleepLatencyMinutes +
+          "分後を入眠の目安として記録します。実際の入眠時刻は翌日に調整できます。</p></section>";
+
+        return html;
+      }
+
+      function historyHtml() {
+        if (!state.days.length) return "";
+        var items = state.days.map(function (d) {
+          var mins = sleepMinutes(d);
+          var meta = fmtTime(d.wakeAt) + " 起床";
+          if (d.bedAt) {
+            meta += isBedMarker(d) && !d.sleepStartAt
+              ? " · 就寝 未記録"
+              : " · " + fmtTime(d.bedAt) + " 就寝";
+            if (d.sleepStartAt) meta += " · 入眠 " + fmtTime(d.sleepStartAt);
+          } else {
+            meta += " · 記録中";
+          }
+          if (mins != null) meta += " · 睡眠 " + fmtDuration(mins);
+          return (
+            '<li class="history-day"><div class="history-head">' +
+            '<span class="history-date">' + fmtDateLabel(d.date) + "</span>" +
+            '<span class="history-total num">' + totalMl(d).toLocaleString() +
+            " / " + (d.goalMl || state.settings.dailyGoalMl).toLocaleString() +
+            " ml</span></div>" +
+            '<p class="history-meta num">' + meta + "</p>" +
+            '<div class="history-actions">' +
+            '<button type="button" class="link-btn" data-action="toggle-edit-day" data-date="' +
+            d.date + '" aria-expanded="' + (ui.editDay === d.date) +
+            '">起床時刻・飲水を修正</button>' +
+            (d.bedAt
+              ? '<button type="button" class="link-btn" data-action="toggle-adjust" data-date="' +
+                d.date + '" aria-expanded="' + (ui.adjustDay === d.date) +
+                '">入眠時刻を調整</button>'
+              : "") +
+            "</div>" +
+            (ui.editDay === d.date ? wakeEditorHtml(d) + dayIntakesEditorHtml(d) : "") +
+            (d.bedAt && ui.adjustDay === d.date ? sleepAdjusterHtml(d) : "") +
+            "</li>"
+          );
+        }).join("");
+        return '<section class="block"><h2>これまでの記録</h2>' +
+          '<ul class="history-list">' + items + "</ul></section>";
+      }
+
+      function appHtml() {
+        var todayStr = localDateStr(new Date());
+        var active = activeDay();
+        var todayDay = findDay(todayStr);
+        var lastNight = null;
+        for (var i = 0; i < state.days.length; i++) {
+          var d = state.days[i];
+          if (d.bedAt && d.date !== (active ? active.date : todayStr)) {
+            lastNight = d;
+            break;
+          }
+        }
+        var html =
+          '<p class="date-line">' + fmtDateLabel(todayStr) + "</p>" +
+          "<h1>水分・睡眠記録</h1>";
+        if (active && active.date < todayStr && !todayDay &&
+            ui.continuedDate !== active.date) {
+          html += recoveryHtml(active);
+          html += activeHtml(active, lastNight, todayStr);
+        } else if (active) {
+          html += activeHtml(active, lastNight, todayStr);
+        } else if (todayDay) {
+          html += finishedHtml(todayDay);
+        } else {
+          html += startHtml(lastNight);
+        }
+        html += historyHtml();
+        html += settingsHtml();
+        html += connectionHtml();
+        html += guideSectionHtml();
+        return html;
+      }
+
+      /* ---- actions ---- */
+      function inputValue(id) {
+        var el = document.getElementById(id);
+        return el ? el.value.trim() : "";
+      }
+      function parseAmount(raw) {
+        var n = Math.round(Number(raw));
+        return isFinite(n) && n >= 1 && n <= 5000 ? n : null;
+      }
+      function parseDateTime(raw) {
+        if (!raw) return null;
+        var d = new Date(raw);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      function startToday(wakeDate) {
+        var date = localDateStr(wakeDate);
+        var existing = findDay(date);
+        if (existing) return existing;
+        var day = {
+          date: date,
+          wakeAt: wakeDate.toISOString(),
+          bedAt: null,
+          sleepStartAt: null,
+          goalMl: state.settings.dailyGoalMl,
+          intakes: [],
+        };
+        commitDay(day);
+        return day;
+      }
+      function addIntake(day, amountMl, drankAt) {
+        day.intakes.push({
+          id: newId(),
+          drankAt: drankAt.toISOString(),
+          amountMl: amountMl,
+        });
+        day.intakes.sort(function (a, b) { return a.drankAt < b.drankAt ? -1 : 1; });
+        commitDay(day);
+      }
+      function saveConnection(urlRaw, tokenRaw) {
+        var url = (urlRaw || "").trim();
+        var token = (tokenRaw || "").trim();
+        if (!/^https:\/\/script\.google\.com\//.test(url) || url.indexOf("/exec") === -1) {
+          showToast("ウェブアプリURL（https://script.google.com/…/exec）を入力してください", true);
+          return false;
+        }
+        if (!token) {
+          showToast("合言葉（トークン）を入力してください", true);
+          return false;
+        }
+        config = { url: url, token: token };
+        saveJson(LS_CONFIG, config);
+        ui.confirmDisconnect = false;
+        return true;
+      }
+
+      var actions = {
+        "connect": function () {
+          if (!saveConnection(inputValue("setup-url"), inputValue("setup-token"))) return;
+          ui.connecting = true;
+          ui.setupError = "";
+          renderMain();
+          syncNow().then(function () {
+            ui.connecting = false;
+            if (hasData) {
+              ui.showGuide = false;
+              showToast("Googleスプレッドシートと接続しました");
+            }
+            renderMain();
+          });
+        },
+        "save-connection": function () {
+          if (!saveConnection(inputValue("conn-url"), inputValue("conn-token"))) return;
+          showToast("接続設定を保存しました。同期します");
+          syncNow();
+        },
+        "disconnect": function () {
+          if (!ui.confirmDisconnect) {
+            ui.confirmDisconnect = true;
+            renderMain();
+            return;
+          }
+          config = null;
+          ui.confirmDisconnect = false;
+          try { localStorage.removeItem(LS_CONFIG); } catch (e) {}
+          setStatus("unconfigured");
+          renderMain();
+          showToast("連携を解除しました");
+        },
+        "retry": function () { syncNow(); },
+        "sync-now": function () { syncNow(); },
+        "toggle-guide": function () { ui.showGuide = !ui.showGuide; renderMain(); },
+        "toggle-settings": function () {
+          ui.showSettings = !ui.showSettings;
+          ui.settingsMsg = "";
+          renderMain();
+        },
+        "toggle-connection": function () {
+          ui.showConnection = !ui.showConnection;
+          ui.confirmDisconnect = false;
+          renderMain();
+        },
+        "copy-gas": function () {
+          function done() { showToast("Apps Scriptコードをコピーしました"); }
+          function fallback() {
+            var pre = document.getElementById("gas-code");
+            if (!pre) { showToast("コピーできませんでした。コードを長押しで選択してください", true); return; }
+            var range = document.createRange();
+            range.selectNodeContents(pre);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            try {
+              if (document.execCommand("copy")) done();
+              else showToast("コードを選択しました。長押しでコピーしてください");
+            } catch (e) {
+              showToast("コードを選択しました。長押しでコピーしてください");
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(GAS_CODE).then(done, fallback);
+          } else {
+            fallback();
+          }
+        },
+        "start-day": function () {
+          startToday(new Date());
+          showToast("起床を記録しました。今日も水分をこまめに");
+        },
+        "bed": function () {
+          var day = activeDay();
+          if (!day) return;
+          var now = new Date();
+          day.bedAt = now.toISOString();
+          day.sleepStartAt = new Date(
+            now.getTime() + state.settings.sleepLatencyMinutes * 60000
+          ).toISOString();
+          commitDay(day);
+          showToast("就寝を記録しました。おやすみなさい");
+        },
+        "add-amount": function (el) {
+          var day = activeDay();
+          if (!day) return;
+          var ml = parseAmount(el.getAttribute("data-ml"));
+          if (!ml) return;
+          addIntake(day, ml, new Date());
+          showToast("+" + ml + " ml 記録しました（合計 " +
+            totalMl(day).toLocaleString() + " ml）");
+        },
+        "add-custom": function () {
+          var day = activeDay();
+          if (!day) return;
+          var ml = parseAmount(inputValue("custom-ml"));
+          if (!ml) { showToast("量を入力してください（1〜5000 ml）", true); return; }
+          addIntake(day, ml, new Date());
+          renderMain(["custom-ml"]);
+          showToast("+" + ml + " ml 記録しました（合計 " +
+            totalMl(day).toLocaleString() + " ml）");
+        },
+        "toggle-wake-edit": function () {
+          ui.wakeEditOpen = !ui.wakeEditOpen;
+          renderMain();
+        },
+        "save-wake": function (el) {
+          var date = el.getAttribute("data-date");
+          var day = findDay(date);
+          if (!day) return;
+          var d = parseDateTime(inputValue("wake-edit-" + date));
+          if (!d) { showToast("起床した時刻を入力してください", true); return; }
+          if (d.getTime() > Date.now()) {
+            showToast("起床時刻は今より前にしてください", true);
+            return;
+          }
+          if (day.bedAt && !isBedMarker(day) && d.toISOString() >= day.bedAt) {
+            showToast("起床時刻は就寝時刻より前にしてください", true);
+            return;
+          }
+          var others = state.days.filter(function (x) { return x.date !== date; });
+          var prev = null, next = null;
+          others.forEach(function (x) {
+            if (x.wakeAt < day.wakeAt && (!prev || x.wakeAt > prev.wakeAt)) prev = x;
+            if (x.wakeAt > day.wakeAt && (!next || x.wakeAt < next.wakeAt)) next = x;
+          });
+          if (prev && d.toISOString() <= prev.wakeAt) {
+            showToast("起床時刻は前日の起床時刻より後にしてください", true);
+            return;
+          }
+          if (next && d.toISOString() >= next.wakeAt) {
+            showToast("起床時刻は翌日の起床時刻より前にしてください", true);
+            return;
+          }
+          var newDate = localDateStr(d);
+          if (newDate !== date && findDay(newDate)) {
+            showToast("その日付の記録が既にあります", true);
+            return;
+          }
+          day.wakeAt = d.toISOString();
+          ui.wakeEditOpen = false;
+          if (newDate !== date) {
+            day.date = newDate;
+            if (ui.editDay === date) ui.editDay = newDate;
+            if (ui.adjustDay === date) ui.adjustDay = newDate;
+            commitDay(day, date);
+          } else {
+            commitDay(day);
+          }
+          showToast("起床時刻を修正しました");
+        },
+        "toggle-adjust": function (el) {
+          var date = el.getAttribute("data-date");
+          ui.adjustDay = ui.adjustDay === date ? null : date;
+          renderMain();
+        },
+        "save-sleep": function (el) {
+          var date = el.getAttribute("data-date");
+          var day = findDay(date);
+          if (!day) return;
+          var d = parseDateTime(inputValue("sleep-adj-" + date));
+          if (!d) { showToast("眠りについた時刻を入力してください", true); return; }
+          day.sleepStartAt = d.toISOString();
+          ui.adjustDay = null;
+          commitDay(day);
+          showToast("入眠時刻を保存しました");
+        },
+        "toggle-edit-day": function (el) {
+          var date = el.getAttribute("data-date");
+          ui.editDay = ui.editDay === date ? null : date;
+          ui.intakeEditId = null;
+          renderMain();
+        },
+        "intake-edit": function (el) {
+          var id = el.getAttribute("data-id");
+          ui.intakeEditId = ui.intakeEditId === id ? null : id;
+          renderMain();
+        },
+        "intake-delete": function (el) {
+          var day = findDay(el.getAttribute("data-date"));
+          if (!day) return;
+          var id = el.getAttribute("data-id");
+          day.intakes = day.intakes.filter(function (it) { return it.id !== id; });
+          if (ui.intakeEditId === id) ui.intakeEditId = null;
+          commitDay(day);
+          showToast("記録を削除しました");
+        },
+        "intake-save": function (el) {
+          var day = findDay(el.getAttribute("data-date"));
+          if (!day) return;
+          var id = el.getAttribute("data-id");
+          var it = null;
+          day.intakes.forEach(function (x) { if (x.id === id) it = x; });
+          if (!it) return;
+          var d = parseDateTime(inputValue("intake-time-" + id));
+          var ml = parseAmount(inputValue("intake-amount-" + id));
+          if (!d) { showToast("飲んだ時刻を入力してください", true); return; }
+          if (!ml) { showToast("量を入力してください（1〜5000 ml）", true); return; }
+          it.drankAt = d.toISOString();
+          it.amountMl = ml;
+          day.intakes.sort(function (a, b) { return a.drankAt < b.drankAt ? -1 : 1; });
+          ui.intakeEditId = null;
+          commitDay(day);
+          showToast("記録を修正しました");
+        },
+        "history-add-intake": function (el) {
+          var date = el.getAttribute("data-date");
+          var day = findDay(date);
+          if (!day) return;
+          var d = parseDateTime(inputValue("add-time-" + date));
+          var ml = parseAmount(inputValue("add-amount-" + date));
+          if (!d) { showToast("飲んだ時刻を入力してください", true); return; }
+          if (!ml) { showToast("量を入力してください（1〜5000 ml）", true); return; }
+          addIntake(day, ml, d);
+          renderMain(["add-amount-" + date]);
+          showToast(fmtDateLabel(date) + "に " + ml + " ml を追加しました");
+        },
+        "rollover-close": function (el) {
+          var prev = findDay(el.getAttribute("data-date"));
+          if (!prev) return;
+          var bed = parseDateTime(inputValue("rollover-bed"));
+          if (!bed) { showToast("就寝した時刻を入力してください", true); return; }
+          var now = new Date();
+          if (bed.toISOString() <= prev.wakeAt) {
+            showToast("就寝時刻は起床時刻より後にしてください", true);
+            return;
+          }
+          if (bed.getTime() > now.getTime()) {
+            showToast("就寝時刻は今より前にしてください", true);
+            return;
+          }
+          prev.bedAt = bed.toISOString();
+          prev.sleepStartAt = new Date(Math.min(
+            bed.getTime() + state.settings.sleepLatencyMinutes * 60000,
+            now.getTime()
+          )).toISOString();
+          ui.continuedDate = null;
+          commitDay(prev);
+          startToday(now);
+          showToast("前回の記録を締めて、今日を開始しました");
+        },
+        "rollover-skip": function (el) {
+          var prev = findDay(el.getAttribute("data-date"));
+          if (!prev) return;
+          var now = new Date();
+          /* bedAt doubles as the "closed" marker; sleepStartAt stays null. */
+          prev.bedAt = now.toISOString();
+          prev.sleepStartAt = null;
+          ui.continuedDate = null;
+          commitDay(prev);
+          startToday(now);
+          showToast("今日の記録を開始しました");
+        },
+        "rollover-continue": function (el) {
+          ui.continuedDate = el.getAttribute("data-date");
+          renderMain();
+        },
+        "save-settings": function () {
+          var ranges = {
+            dailyGoalMl: [100, 10000, "1日の目標量は100〜10000 mlで入力してください"],
+            slotMinutes: [15, 720, "時間帯の長さは15〜720分で入力してください"],
+            slotGoalMl: [10, 5000, "時間帯ごとの目安量は10〜5000 mlで入力してください"],
+            sleepLatencyMinutes: [0, 600, "入眠までの目安は0〜600分で入力してください"],
+          };
+          var next = {};
+          for (var key in ranges) {
+            var n = Math.round(Number(inputValue("set-" + key)));
+            if (!isFinite(n) || n < ranges[key][0] || n > ranges[key][1]) {
+              showToast(ranges[key][2], true);
+              return;
+            }
+            next[key] = n;
+          }
+          ui.settingsMsg = "保存しました";
+          commitSettings(next);
+          showToast("設定を保存しました");
+        },
+      };
+
+      document.addEventListener("click", function (e) {
+        var el = e.target.closest ? e.target.closest("[data-action]") : null;
+        if (!el || el.disabled) return;
+        var fn = actions[el.getAttribute("data-action")];
+        if (fn) fn(el, e);
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter") return;
+        var id = e.target && e.target.id;
+        if (id === "custom-ml") actions["add-custom"]();
+        else if (id === "setup-url" || id === "setup-token") actions["connect"]();
+        else if (id === "conn-url" || id === "conn-token") actions["save-connection"]();
+      });
+
+      /* ---- lifecycle: initial sync, minute tick, reconnect ---- */
+      renderMain();
+      if (config) syncNow();
+
+      setInterval(function () {
+        if (!hasData || ui.showGuide) return;
+        var ae = document.activeElement;
+        if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+        var sel = window.getSelection && window.getSelection();
+        if (sel && sel.toString()) return;
+        renderMain();
+      }, 30000);
+
+      window.addEventListener("online", function () {
+        if (config) syncNow();
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState !== "visible" || !config) return;
+        var stale = !lastSyncedAt ||
+          Date.now() - new Date(lastSyncedAt).getTime() > 5 * 60000;
+        if (hasPending() || stale) syncNow();
+        else if (hasData) renderMain();
+      });
+    </script>
+  </body>
+</html>
